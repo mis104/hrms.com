@@ -39,6 +39,7 @@ const Employee = () => {
     salaryRevisedDateNew: "",
     currentAddress: "",
     addressAsPerAadhar: "",
+    accommodationDetails: "",
     dobAsPerAadhar: "",
     gender: "",
     mobileNo: "",
@@ -308,6 +309,7 @@ const Employee = () => {
         salary: row.finalized_salary || row.salary || "",
         currentAddress: row.current_address || "",
         addressAsPerAadhar: row.address_as_per_aadhar_card || "",
+        accommodationDetails: row.accommodation_details || "",
         dobAsPerAadhar: row.dob_as_per_aadhar || "",
         gender: row.gender || "",
         familyMobileNo: row.family_mobile_no || "",
@@ -589,6 +591,7 @@ const Employee = () => {
       salaryRevisedDateNew: "",
       currentAddress: item.currentAddress || row.current_address || "",
       addressAsPerAadhar: item.addressAsPerAadhar || row.address_as_per_aadhar_card || "",
+      accommodationDetails: item.accommodationDetails || row.accommodation_details || "",
       dobAsPerAadhar: convertToInputDate(item.dobAsPerAadhar || row.dob_as_per_aadhar || ""),
       gender: item.gender || row.gender || "",
       mobileNo: item.mobileNo || row.mobile_no || "",
@@ -670,6 +673,7 @@ const Employee = () => {
           salary_revised_dates: editFormData.salaryRevisedDates,
           current_address: editFormData.currentAddress,
           address_as_per_aadhar_card: editFormData.addressAsPerAadhar,
+          accommodation_details: editFormData.accommodationDetails,
           dob_as_per_aadhar: editFormData.dobAsPerAadhar,
           gender: editFormData.gender,
           mobile_no: editFormData.mobileNo,
@@ -2193,6 +2197,24 @@ const Employee = () => {
                 </div>
               </div>
 
+              {/* Highlighted Accommodation Details Section */}
+              <div className="mt-4 bg-gradient-to-r from-amber-50 via-orange-50/60 to-amber-50 p-4 sm:p-5 rounded-2xl border-2 border-amber-300/80 shadow-sm">
+                <div className="flex items-center justify-between pb-2 border-b border-amber-200/80 mb-2.5">
+                  <h3 className="text-xs font-extrabold text-amber-900 uppercase tracking-wider flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-amber-200/80 text-amber-800">
+                      <Building2 size={14} />
+                    </div>
+                    Accommodation Details
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-200/70 text-amber-900 text-[10px] font-bold uppercase tracking-wide">
+                    Stay & Housing
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-amber-950 leading-relaxed whitespace-pre-wrap">
+                  {selectedProfile.accommodationDetails || "No accommodation details provided"}
+                </p>
+              </div>
+
               {/* 5. Assigned Corporate Assets (if any) */}
               {(selectedProfile.laptopBrandModel || selectedProfile.mobileBrandSim || selectedProfile.gmailId) && (
                 <div className="mt-4 bg-slate-900 text-white p-4 rounded-2xl border border-slate-800 shadow-sm">
@@ -2598,6 +2620,16 @@ const Employee = () => {
                       onChange={(e) => setEditFormData({ ...editFormData, addressAsPerAadhar: e.target.value })}
                       rows={2}
                       className="w-full border border-gray-300 rounded-xl px-3 py-2 bg-white text-gray-800 text-sm font-semibold focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 outline-none transition-all"
+                    />
+                  </div>
+                  <div className="md:col-span-3">
+                    <label className="block text-xs font-bold text-amber-700 uppercase tracking-wide mb-1">Accommodation Details</label>
+                    <textarea
+                      value={editFormData.accommodationDetails}
+                      onChange={(e) => setEditFormData({ ...editFormData, accommodationDetails: e.target.value })}
+                      rows={2}
+                      placeholder="e.g. Company Quarters / PG / Rented Room / Self, Room No., Location..."
+                      className="w-full border border-amber-300 rounded-xl px-3 py-2 bg-amber-50/40 text-gray-800 text-sm font-semibold focus:ring-2 focus:ring-amber-100 focus:border-amber-500 outline-none transition-all"
                     />
                   </div>
                 </div>

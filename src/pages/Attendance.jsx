@@ -5,6 +5,12 @@ import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { supabase } from '../services/supabaseClient';
+import {
+  fetchOfficialLeaves,
+  fetchEmployeeLocationsMap,
+  getOfficialHolidayForDate,
+  formatDateKey,
+} from '../utils/officialLeaveHelper';
 
 
 const Attendance = () => {
@@ -19,6 +25,8 @@ const Attendance = () => {
   const [attendanceView, setAttendanceView] = useState('calendar');
   const [selectedCalendarDay, setSelectedCalendarDay] = useState(null);
   const [attendanceData, setAttendanceData] = useState([]);
+  const [officialLeaves, setOfficialLeaves] = useState([]);
+  const [empLocationMap, setEmpLocationMap] = useState({});
   const [loading, setLoading] = useState(false);
   const [tableLoading, setTableLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -35,11 +43,18 @@ const Attendance = () => {
     setError(null);
 
     try {
-      const { data, error } = await supabase
-        .from('attendance')
-        .select('person_name, date, time, status, month_name, year_name')
-        .order('id', { ascending: false })
-        .limit(3000);
+      const [{ data, error }, officialHolidayRows, empLocMap] = await Promise.all([
+        supabase
+          .from('attendance')
+          .select('person_name, date, time, status, month_name, year_name')
+          .order('id', { ascending: false })
+          .limit(3000),
+        fetchOfficialLeaves(),
+        fetchEmployeeLocationsMap(),
+      ]);
+
+      setOfficialLeaves(officialHolidayRows || []);
+      setEmpLocationMap(empLocMap || {});
 
       if (error) {
         throw error;
@@ -260,7 +275,13 @@ const Attendance = () => {
       }
 
       if (status === 'A') {
-        summary[employeeName]['Total Absent'] += 1;
+        const parsedDate = parseAttendanceDate(item.date, item.month);
+        const isHoliday = parsedDate && getOfficialHolidayForDate(officialLeaves, formatDateKey(parsedDate), employeeName, empLocationMap);
+        if (isHoliday) {
+          summary[employeeName].WO += 1;
+        } else {
+          summary[employeeName]['Total Absent'] += 1;
+        }
       }
 
       if (status === 'WO') {
@@ -388,7 +409,13 @@ const Attendance = () => {
     if (status === 'P' || status === 'PRESENT') {
       summary.present += 1;
     } else if (status === 'A' || status === 'ABSENT') {
-      summary.absent += 1;
+      const parsedDate = parseAttendanceDate(item.date, item.month);
+      const isHoliday = parsedDate && getOfficialHolidayForDate(officialLeaves, formatDateKey(parsedDate), item.employeeName, empLocationMap);
+      if (isHoliday) {
+        summary.wo += 1;
+      } else {
+        summary.absent += 1;
+      }
     } else if (status === 'WO' || status === 'HOLIDAY') {
       summary.wo += 1;
     } else if (status === 'HD' || status === 'HALF DAY') {

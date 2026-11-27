@@ -2,6 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Download, X, Filter, User, ChevronDown, CalendarDays, Table2, ChevronLeft, ChevronRight, MoreVertical, CheckCircle2, XCircle, Clock, Coffee, AlertCircle, TrendingUp, MapPin, ExternalLink, Check } from 'lucide-react';
 import XLSX from 'xlsx-js-style';
 import { supabase } from '../services/supabaseClient';
+import {
+  fetchOfficialLeaves,
+  fetchEmployeeLocationsMap,
+  getOfficialHolidayForDate,
+  formatDateKey,
+} from '../utils/officialLeaveHelper';
 
 // ==========================================
 // ENHANCED SEARCHABLE SINGLE-SELECT DROPDOWN
@@ -338,6 +344,8 @@ const OutstationAttendance = () => {
   const [selectedCalendarDay, setSelectedCalendarDay] = useState(null);
   const [attendanceData, setAttendanceData] = useState([]);
   const [leaveData, setLeaveData] = useState([]);
+  const [officialLeaves, setOfficialLeaves] = useState([]);
+  const [empLocationMap, setEmpLocationMap] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [showReportModal, setShowReportModal] = useState(false);
@@ -538,7 +546,7 @@ const OutstationAttendance = () => {
         return [];
       };
 
-      const [rawAttendance, rawLeaves, joiningList, masterResponse, exitList] = await Promise.all([
+      const [rawAttendance, rawLeaves, joiningList, masterResponse, exitList, officialHolidayRows, empLocMap] = await Promise.all([
         fetchRawAttendance(),
         supabase.from('leave_requests').select('requested_by, leave_from_date, leave_to_date, approval_status')
           .then(({ data }) => data || [])
@@ -575,8 +583,13 @@ const OutstationAttendance = () => {
           .catch((e) => {
             console.warn('Exit (leaving) data skipped:', e);
             return [];
-          })
+          }),
+        fetchOfficialLeaves(),
+        fetchEmployeeLocationsMap(),
       ]);
+
+      setOfficialLeaves(officialHolidayRows || []);
+      setEmpLocationMap(empLocMap || {});
 
       setMasterData(masterResponse || []);
 
@@ -897,6 +910,12 @@ const OutstationAttendance = () => {
             font: { sz: 6 }
           });
           workingDays += 1; // WO counts as Working Day
+        } else if (getOfficialHolidayForDate(officialLeaves, formatDateKey(date), employee, empLocationMap)) {
+          setCell(rIndex, cIndex, "H", {
+            fill: { fgColor: { rgb: "8B5CF6" } }, // Purple for Holiday
+            font: { bold: true, color: { rgb: "FFFFFF" }, sz: 6 }
+          });
+          workingDays += 1; // Official Holiday counts as Working/Paid Day
         } else if (hasLeave) {
           // Display Leave (L) as Absent (A) with red background
           setCell(rIndex, cIndex, "A", {
@@ -1003,6 +1022,7 @@ const OutstationAttendance = () => {
       let present = 0;
       let absent = 0;
       let wo = 0;
+      let holidayCount = 0;
       let hd = 0;
       let punchMiss = 0;
 
@@ -1019,6 +1039,8 @@ const OutstationAttendance = () => {
           item.day === day
         );
 
+        const officialHoliday = getOfficialHolidayForDate(officialLeaves, formatDateKey(date), employee, empLocationMap);
+
         if (date.getDay() === 0) {
           wo += 1;
         } else if (record) {
@@ -1033,6 +1055,8 @@ const OutstationAttendance = () => {
           } else {
              present += 1;
           }
+        } else if (officialHoliday) {
+          holidayCount += 1;
         } else if (date <= todayStart) {
           absent += 1;
         }
@@ -1045,14 +1069,15 @@ const OutstationAttendance = () => {
         'Total Present': present + (hd / 2),
         'Total Absent': absent + (hd / 2),
         'WO': wo,
+        'Holiday': holidayCount,
         'Late Coming/Half Day': hd,
         'Punch Miss': punchMiss,
-        'Pay Days': Math.max(0, Math.round(present + wo + (hd / 2)))
+        'Pay Days': Math.max(0, Math.round(present + wo + holidayCount + (hd / 2)))
       };
     });
 
     const worksheet = XLSX.utils.json_to_sheet(reportRows, {
-      header: ['Month', 'Employee Name', 'Total Days', 'Total Present', 'Total Absent', 'WO', 'Late Coming/Half Day', 'Punch Miss', 'Pay Days']
+      header: ['Month', 'Employee Name', 'Total Days', 'Total Present', 'Total Absent', 'WO', 'Holiday', 'Late Coming/Half Day', 'Punch Miss', 'Pay Days']
     });
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Outstation Report');
@@ -1095,6 +1120,10 @@ const OutstationAttendance = () => {
 
     const date = new Date(Number(calendarYear), calendarMonthIndex, day);
     date.setHours(0, 0, 0, 0);
+
+    if (getOfficialHolidayForDate(officialLeaves, formatDateKey(date), employeeFilter, empLocationMap)) {
+      return false;
+    }
 
     return date <= todayStart && date.getDay() !== 0;
   };
@@ -1165,6 +1194,7 @@ const OutstationAttendance = () => {
       }
     }
     else if (hasLeaveFormOnDay(cell.day)) baseClass = 'bg-violet-200 text-violet-900 font-bold';
+    else if (getOfficialHolidayForDate(officialLeaves, formatDateKey(new Date(cell.year, cell.monthIndex, cell.day)), employeeFilter, empLocationMap)) baseClass = 'bg-violet-200 text-violet-900 font-bold';
     else if (cell.weekday === 0) baseClass = 'bg-violet-100 text-violet-800';
     else if (absentCalendarDays.has(cell.day)) baseClass = 'bg-rose-500 text-white shadow-sm shadow-rose-200';
     return `${baseClass} ${isToday ? 'ring-2 ring-cyan-500 ring-offset-2' : ''}`;

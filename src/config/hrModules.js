@@ -79,6 +79,7 @@ export const adminNavigationItems = [
     items: [
       { path: "/leave-request", label: "Leave Application" },
       { path: "/leave-management", label: "Leave Approval", aliases: ["Leave Management"] },
+      { path: "/official-leave", label: "Official Leave" },
     ],
   },
   {

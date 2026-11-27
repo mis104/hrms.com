@@ -341,6 +341,12 @@ const parseDateToObj = (value) => {
   const isoMatch = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (isoMatch) return new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
 
+  const dashMatch = raw.match(/^(\d{1,2})-(\d{1,2})-(\d{2,4})/);
+  if (dashMatch) {
+    const year = dashMatch[3].length === 2 ? Number(`20${dashMatch[3]}`) : Number(dashMatch[3]);
+    return new Date(year, Number(dashMatch[2]) - 1, Number(dashMatch[1]));
+  }
+
   const slashMatch = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
   if (slashMatch) {
     const year = slashMatch[3].length === 2 ? Number(`20${slashMatch[3]}`) : Number(slashMatch[3]);

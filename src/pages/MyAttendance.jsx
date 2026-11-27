@@ -24,6 +24,12 @@ import {
 import * as XLSX from "xlsx";
 import useAuthStore from "../store/authStore";
 import { supabase } from "../services/supabaseClient";
+import {
+  fetchOfficialLeaves,
+  fetchEmployeeLocationsMap,
+  getOfficialHolidayForDate,
+  formatDateKey,
+} from "../utils/officialLeaveHelper";
 
 const OUTSTATION_ATTENDANCE_CACHE_PREFIX = "my_outstation_attendance_cache_v1";
 const OUTSTATION_ATTENDANCE_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -255,6 +261,8 @@ const MyAttendance = () => {
   const [error, setError] = useState(null);
   const [attendanceData, setAttendanceData] = useState(initialAttendanceRows);
   const [masterData, setMasterData] = useState([]);
+  const [officialLeaves, setOfficialLeaves] = useState([]);
+  const [empLocationMap, setEmpLocationMap] = useState({});
   const [showPunchMissDetails, setShowPunchMissDetails] = useState(false);
 
   const fetchOutstationAttendance = async (options = {}) => {
@@ -280,12 +288,17 @@ const MyAttendance = () => {
         attQuery = attQuery.limit(1000);
       }
 
-      const [supaAttRes, supaUsersRes] = await Promise.all([
+      const [supaAttRes, supaUsersRes, officialHolidayRows, empLocMap] = await Promise.all([
         attQuery,
         supabase
           .from("users")
           .select("name, username, time_in, time_out, employee_type, category"),
+        fetchOfficialLeaves(),
+        fetchEmployeeLocationsMap(),
       ]);
+
+      setOfficialLeaves(officialHolidayRows || []);
+      setEmpLocationMap(empLocMap || {});
 
       if (!supaUsersRes.error && supaUsersRes.data) {
         setMasterData(supaUsersRes.data);
@@ -439,6 +452,9 @@ const MyAttendance = () => {
         : today.getDate();
   const absentDaySet = new Set(Array.from({ length: monthEndDay }, (_, index) => index + 1).filter((day) => {
     const date = new Date(selectedYear, selectedMonth, day);
+    if (getOfficialHolidayForDate(officialLeaves, formatDateKey(date), currentUserName, empLocationMap)) {
+      return false;
+    }
     return date.getDay() !== 0 && !attendanceDaySet.has(day);
   }));
   const absentDays = absentDaySet.size + (halfDayDays / 2);
@@ -503,6 +519,8 @@ const MyAttendance = () => {
       baseClass = "half-day-dot text-slate-950";
     } else if (rows.some((row) => getRecordStatus(row, masterData) === "Present")) {
       baseClass = "bg-emerald-100 text-emerald-800 font-black border-emerald-200";
+    } else if (getOfficialHolidayForDate(officialLeaves, formatDateKey(cell.fullDate), currentUserName, empLocationMap)) {
+      baseClass = "bg-violet-100 text-violet-800 font-black border-violet-200";
     } else if (absentDaySet.has(cell.day)) {
       baseClass = "bg-rose-500 text-white font-black border-rose-500 shadow-sm shadow-rose-200";
     } else if (cell.weekday === 0) {

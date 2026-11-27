@@ -202,6 +202,7 @@ const Joining = () => {
         candidatePhoto: "",
         currentAddress: "",
         addressAsPerAadhar: "",
+        accommodationDetails: "",
         dobAsPerAadhar: "",
         gender: "Male",
         mobileNo: "",
@@ -275,6 +276,7 @@ const Joining = () => {
             candidatePhoto: candidate.candidate_photo || "",
             currentAddress: candidate.current_address || "",
             addressAsPerAadhar: candidate.address_as_per_aadhar_card || "",
+            accommodationDetails: candidate.accommodation_details || "",
             dobAsPerAadhar: toInputDateFormat(candidate.dob_as_per_aadhar),
             gender: candidate.gender || "Male",
             mobileNo: candidate.mobile_no || "",
@@ -360,6 +362,7 @@ const Joining = () => {
                 candidate_photo: formData.candidatePhoto,
                 current_address: formData.currentAddress,
                 address_as_per_aadhar_card: formData.addressAsPerAadhar,
+                accommodation_details: formData.accommodationDetails,
                 dob_as_per_aadhar: dobFormatted,
                 gender: formData.gender,
                 mobile_no: formData.mobileNo,
@@ -764,6 +767,10 @@ const Joining = () => {
                                     <div className="sm:col-span-1">
                                         <label className="block text-slate-700 font-semibold mb-1">Permanent Address (as on Aadhar)</label>
                                         <textarea name="addressAsPerAadhar" value={formData.addressAsPerAadhar} onChange={handleInputChange} rows={2} placeholder="Permanent address on Aadhar card" className="w-full p-2.5 bg-slate-50/70 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all text-slate-800" />
+                                    </div>
+                                    <div className="sm:col-span-3">
+                                        <label className="block text-slate-700 font-semibold mb-1">Accommodation Details</label>
+                                        <textarea name="accommodationDetails" value={formData.accommodationDetails} onChange={handleInputChange} rows={2} placeholder="e.g. Company Quarters / PG / Rented Room / Self, Room No., Location..." className="w-full p-2.5 bg-amber-50/50 border border-amber-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all text-slate-800" />
                                     </div>
                                 </div>
                             </div>

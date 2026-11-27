@@ -63,6 +63,7 @@ const LeaveRequest = () => {
     employeeName: user.Name || '',
     designation: '',
     department: '',
+    customDepartment: '',
     jobLocation: '',
     fromDate: '',
     toDate: '',
@@ -81,7 +82,8 @@ const LeaveRequest = () => {
     'Digital Marketing',
     'Accounts',
     'Plants',
-    'Directors'
+    'Directors',
+    'Other'
   ];
   // Fetch employee data including designation from Supabase joining_fms table
   const fetchEmployeeData = async () => {
@@ -518,7 +520,9 @@ const LeaveRequest = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!formData.employeeName || !formData.department || !formData.jobLocation || !formData.fromDate || !formData.toDate || !formData.reason) {
+    const finalDepartment = formData.department === 'Other' ? formData.customDepartment.trim() : formData.department;
+
+    if (!formData.employeeName || !finalDepartment || !formData.jobLocation || !formData.fromDate || !formData.toDate || !formData.reason) {
       toast.error('Please fill all required fields');
       return;
     }
@@ -530,7 +534,7 @@ const LeaveRequest = () => {
 
       const res = await createLeaveRequest({
         requested_by: formData.employeeName,
-        department: formData.department || formData.designation,
+        department: finalDepartment || formData.designation,
         total_leaves: rawDays || 1,
         job_location: formData.jobLocation || '',
         leave_from_date: formatDOB(formData.fromDate),
@@ -578,9 +582,9 @@ const LeaveRequest = () => {
         triggerLeaveRequestNotification({
           employeeName: formData.employeeName,
           employeeId: employeeId || 'EMP',
-          designation: formData.designation || formData.department || 'Staff',
+          designation: formData.designation || finalDepartment || 'Staff',
           jobLocation: formData.jobLocation || 'Plant Location',
-          department: formData.department || formData.designation,
+          department: finalDepartment || formData.designation,
           leaveType: formData.reason || 'Leave Application',
           fromDate: formatDOB(formData.fromDate),
           toDate: formatDOB(formData.toDate),
@@ -594,7 +598,7 @@ const LeaveRequest = () => {
         const whatsappMsg = `*Leave Request Application*\n\n` +
           `*LR No:* ${created.leave_request_no}\n` +
           `*Employee:* ${formData.employeeName}\n` +
-          `*Department:* ${formData.department || formData.designation}\n` +
+          `*Department:* ${finalDepartment || formData.designation}\n` +
           `*Dates:* ${formatDOB(formData.fromDate)} to ${formatDOB(formData.toDate)} (${rawDays} Days)\n` +
           `*Reason:* ${formData.reason}\n\n` +
           `👉 *1-Click Manager Approval Link:*\n${shareUrl}`;
@@ -609,6 +613,7 @@ const LeaveRequest = () => {
           employeeName: user.Name || '',
           designation: formData.designation || '',
           department: formData.department || '',
+          customDepartment: formData.department === 'Other' ? formData.customDepartment : '',
           jobLocation: formData.jobLocation || '',
           fromDate: '',
           toDate: '',
@@ -946,6 +951,79 @@ const LeaveRequest = () => {
     }
   };
 
+  const handleDownloadEmployeeSummary = async () => {
+    const toastId = toast.loading('Preparing Employee Leave Report...');
+    try {
+      const res = await fetchLeaveRequests({
+        page: 1,
+        limit: 5000,
+        select: LEAVE_LIST_COLUMNS,
+        orderBy: 'id',
+        ascending: false,
+        ...serverFilters(),
+      });
+
+      const rows = res.success ? (res.data || []) : [];
+      if (rows.length === 0) {
+        toast.error('No data available to download', { id: toastId });
+        return;
+      }
+
+      const employeeMap = new Map();
+      rows.forEach((row) => {
+        const name = String(row.requested_by || 'Unknown').trim() || 'Unknown';
+        const dept = String(row.department || '').trim();
+        const dayCount = Number(row.total_leaves) || calculateDays(row.leave_from_date, row.leave_to_date) || 0;
+        const status = (row.approval_status || 'pending').toString().trim().toLowerCase();
+
+        if (!employeeMap.has(name)) {
+          employeeMap.set(name, {
+            employeeName: name,
+            departments: new Set(),
+            totalRequests: 0,
+            totalDays: 0,
+            approvedDays: 0,
+            pendingDays: 0,
+            rejectedDays: 0,
+          });
+        }
+
+        const entry = employeeMap.get(name);
+        if (dept) entry.departments.add(dept);
+        entry.totalRequests += 1;
+        entry.totalDays += dayCount;
+        if (status === 'approved') entry.approvedDays += dayCount;
+        else if (status === 'rejected') entry.rejectedDays += dayCount;
+        else entry.pendingDays += dayCount;
+      });
+
+      const summaryList = Array.from(employeeMap.values()).sort(
+        (a, b) => b.totalDays - a.totalDays || a.employeeName.localeCompare(b.employeeName)
+      );
+
+      const exportData = summaryList.map((item, index) => ({
+        "S.No": index + 1,
+        "Employee Name": item.employeeName,
+        "Department": Array.from(item.departments).join(', ') || '-',
+        "Total Requests": item.totalRequests,
+        "Total Leave Days": item.totalDays,
+        "Approved Days": item.approvedDays,
+        "Pending Days": item.pendingDays,
+        "Rejected Days": item.rejectedDays,
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(exportData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Employee Leave Summary");
+
+      XLSX.writeFile(workbook, `Employee_Leave_Summary_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      toast.success(`Exported summary for ${summaryList.length} employees`, { id: toastId });
+    } catch (error) {
+      console.error('Employee summary export error:', error);
+      toast.error('Failed to export employee leave report', { id: toastId });
+    }
+  };
+
   // Lock body scroll when modal is open
   useEffect(() => {
     if (showModal) {
@@ -969,13 +1047,22 @@ const LeaveRequest = () => {
           </div>
           <div className="flex items-center gap-2">
             {isAdmin && (
-              <button
-                onClick={handleDownloadExcel}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-black text-slate-900 shadow-sm hover:bg-slate-50 transition"
-              >
-                <Download size={14} className="mr-2 text-slate-600" />
-                Download Excel
-              </button>
+              <>
+                <button
+                  onClick={handleDownloadExcel}
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-black text-slate-900 shadow-sm hover:bg-slate-50 transition"
+                >
+                  <Download size={14} className="mr-2 text-slate-600" />
+                  Download Excel
+                </button>
+                <button
+                  onClick={handleDownloadEmployeeSummary}
+                  className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-black text-slate-900 shadow-sm hover:bg-slate-50 transition"
+                >
+                  <Download size={14} className="mr-2 text-slate-600" />
+                  Employee Leave Report
+                </button>
+              </>
             )}
             <button
               onClick={() => setShowModal(true)}
@@ -1273,6 +1360,17 @@ const LeaveRequest = () => {
                       <option key={department} value={department}>{department}</option>
                     ))}
                   </select>
+                  {formData.department === 'Other' && (
+                    <input
+                      type="text"
+                      name="customDepartment"
+                      value={formData.customDepartment}
+                      onChange={handleInputChange}
+                      placeholder="Enter department name"
+                      className="mt-1.5 w-full h-9 border border-slate-200 rounded-lg px-2.5 text-xs font-semibold bg-white text-slate-800 focus:outline-none focus:border-slate-900"
+                      required
+                    />
+                  )}
                 </div>
 
                 <div>

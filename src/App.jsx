@@ -31,6 +31,7 @@ import MarkAttendanceErrorBoundary from "./components/MarkAttendanceErrorBoundar
 import OutstationAttendance from "./pages/OutstationAttendance";
 import TaDa from "./pages/TaDa";
 import LeaveManagement from "./pages/LeaveManagement";
+import OfficialLeave from "./pages/OfficialLeave";
 import Attendancedaily from "./pages/Attendancedaily";
 import Report from "./pages/Report";
 import Payroll from "./pages/Payroll";
@@ -169,6 +170,7 @@ function App() {
             <Route path="company-calendar" element={<CompanyCalendar />} />
             <Route path="joining_calendar" element={<JoiningCalendar />} />
             <Route path="leave-management" element={<LeaveManagement />} />
+            <Route path="official-leave" element={<OfficialLeave />} />
             <Route path="gate-pass" element={<GatePass />} />
             <Route path="gate-pass-request" element={<GatePassRequest />} />
             <Route
