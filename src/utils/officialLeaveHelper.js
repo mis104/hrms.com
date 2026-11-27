@@ -37,7 +37,7 @@ export const fetchOfficialLeaves = async () => {
   try {
     const { data, error } = await supabase
       .from('official_leaves')
-      .select('id, holiday_date, location, holiday_name, description, created_by, created_at')
+      .select('id, holiday_date, location, holiday_name, description, employee_names, created_by, created_at')
       .order('holiday_date', { ascending: true });
 
     if (error) {
@@ -90,6 +90,42 @@ export const fetchLatLngLocationOptions = async () => {
   }
 };
 
+export const fetchUsersWithLocations = async () => {
+  try {
+    const { data, error } = await supabase
+      .from('users')
+      .select('name, username, latitude, longitude');
+
+    if (error || !Array.isArray(data)) return [];
+    const seen = new Set();
+    const list = [];
+
+    data.forEach((u) => {
+      const displayName = String(u.name || u.username || '').trim();
+      if (!displayName) return;
+      const key = normalizeLeaveText(displayName);
+      if (seen.has(key)) return;
+      seen.add(key);
+
+      const lat = (u.latitude ?? '').toString().trim();
+      const lng = (u.longitude ?? '').toString().trim();
+      const pair = lat && lng ? `${lat},${lng}` : '';
+      const label = pair ? (LAT_LNG_LABELS[pair] || pair) : '';
+
+      list.push({
+        name: displayName,
+        username: String(u.username || '').trim(),
+        pair,
+        label,
+      });
+    });
+
+    return list.sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    return [];
+  }
+};
+
 export const fetchEmployeeLocationsMap = async () => {
   try {
     const { data, error } = await supabase
@@ -105,7 +141,12 @@ export const fetchEmployeeLocationsMap = async () => {
 
       const pair = `${lat},${lng}`;
       const label = LAT_LNG_LABELS[pair] || pair;
-      const info = { pair, label };
+      const info = {
+        pair,
+        label,
+        name: String(u.name || '').trim(),
+        username: String(u.username || '').trim(),
+      };
 
       const nameKey = normalizeLeaveText(u.name);
       const userKey = normalizeLeaveText(u.username);
@@ -120,10 +161,21 @@ export const fetchEmployeeLocationsMap = async () => {
 
 export const getOfficialHolidayForDate = (officialLeaves = [], dateKey, employeeName = '', empLocationMap = {}) => {
   if (!dateKey || !Array.isArray(officialLeaves) || officialLeaves.length === 0) return null;
-  const empLocInfo = empLocationMap[normalizeLeaveText(employeeName)] || null;
+  const empNorm = normalizeLeaveText(employeeName);
+  const empLocInfo = empLocationMap[empNorm] || null;
   return officialLeaves.find((item) => {
     const itemDate = String(item.holiday_date || '').slice(0, 10);
     if (itemDate !== dateKey) return false;
-    return doesLocationMatch(item.location, empLocInfo);
+    if (!doesLocationMatch(item.location, empLocInfo)) return false;
+
+    if (Array.isArray(item.employee_names)) {
+      const allowedSet = new Set(item.employee_names.map(normalizeLeaveText).filter(Boolean));
+      const candidates = [empNorm];
+      if (empLocInfo?.name) candidates.push(normalizeLeaveText(empLocInfo.name));
+      if (empLocInfo?.username) candidates.push(normalizeLeaveText(empLocInfo.username));
+      return candidates.some((c) => c && allowedSet.has(c));
+    }
+
+    return true;
   }) || null;
 };

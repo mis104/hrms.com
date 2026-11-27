@@ -1,9 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Plus, Trash2, Sparkles, ShieldAlert } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Plus, Trash2, Sparkles, ShieldAlert, Users, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../services/supabaseClient';
 import { getUserRole } from '../utils/authRole';
-import { fetchOfficialLeaves, fetchLatLngLocationOptions, formatDateKey } from '../utils/officialLeaveHelper';
+import {
+  fetchOfficialLeaves,
+  fetchLatLngLocationOptions,
+  fetchUsersWithLocations,
+  doesLocationMatch,
+  normalizeLeaveText,
+  formatDateKey,
+} from '../utils/officialLeaveHelper';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -39,6 +46,9 @@ const OfficialLeave = () => {
   const [locationOptions, setLocationOptions] = useState([
     { value: 'All Locations', label: 'All Locations', subLabel: '' },
   ]);
+  const [allUsers, setAllUsers] = useState([]);
+  const [selectedEmployees, setSelectedEmployees] = useState([]);
+  const [empSearch, setEmpSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -51,13 +61,15 @@ const OfficialLeave = () => {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [holidayRows, latLngOpts] = await Promise.all([
+      const [holidayRows, latLngOpts, usersList] = await Promise.all([
         fetchOfficialLeaves(),
         fetchLatLngLocationOptions(),
+        fetchUsersWithLocations(),
       ]);
 
       setHolidays(holidayRows);
       setLocationOptions(latLngOpts);
+      setAllUsers(usersList);
     } catch (err) {
       console.error('Failed to load official leaves:', err);
       toast.error('Failed to load official leave calendar');
@@ -71,6 +83,27 @@ const OfficialLeave = () => {
       loadData();
     }
   }, [isAdmin]);
+
+  const employeesForLocation = useMemo(() => {
+    if (location === 'Other') return allUsers;
+    return allUsers.filter((u) => doesLocationMatch(location, { pair: u.pair, label: u.label }));
+  }, [allUsers, location]);
+
+  useEffect(() => {
+    setSelectedEmployees(employeesForLocation.map((u) => u.name));
+  }, [employeesForLocation]);
+
+  const filteredEmployeesForLocation = useMemo(() => {
+    const q = normalizeLeaveText(empSearch);
+    if (!q) return employeesForLocation;
+    return employeesForLocation.filter((u) => normalizeLeaveText(u.name).includes(q));
+  }, [employeesForLocation, empSearch]);
+
+  const toggleEmployee = (name) => {
+    setSelectedEmployees((prev) =>
+      prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
+    );
+  };
 
   const calendarCells = useMemo(() => {
     const firstWeekday = new Date(currentYear, currentMonth, 1).getDay();
@@ -119,6 +152,11 @@ const OfficialLeave = () => {
       return;
     }
 
+    if (employeesForLocation.length > 0 && selectedEmployees.length === 0) {
+      toast.error('Please select at least one employee');
+      return;
+    }
+
     setSaving(true);
     try {
       const { error } = await supabase.from('official_leaves').insert([
@@ -127,6 +165,7 @@ const OfficialLeave = () => {
           location: finalLocation,
           holiday_name: holidayName.trim(),
           description: description.trim() || null,
+          employee_names: selectedEmployees,
           created_by: user.Name || user.name || 'Admin',
         },
       ]);
@@ -319,6 +358,70 @@ const OfficialLeave = () => {
               </div>
 
               <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1">
+                    <Users size={12} className="text-violet-600" />
+                    Employees ({selectedEmployees.length}/{employeesForLocation.length})
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selectedEmployees.length === employeesForLocation.length) {
+                        setSelectedEmployees([]);
+                      } else {
+                        setSelectedEmployees(employeesForLocation.map((u) => u.name));
+                      }
+                    }}
+                    className="text-[11px] font-bold text-violet-700 hover:underline"
+                  >
+                    {selectedEmployees.length === employeesForLocation.length ? 'Uncheck All' : 'Select All'}
+                  </button>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 overflow-hidden">
+                  <div className="relative border-b border-slate-200 bg-white">
+                    <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={empSearch}
+                      onChange={(e) => setEmpSearch(e.target.value)}
+                      placeholder="Search employee..."
+                      className="w-full h-8 pl-7 pr-2.5 text-[11px] font-semibold text-slate-800 focus:outline-none"
+                    />
+                  </div>
+                  <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 p-1">
+                    {filteredEmployeesForLocation.length === 0 ? (
+                      <p className="py-3 text-center text-[11px] text-slate-400 font-semibold">
+                        No employees found for this location
+                      </p>
+                    ) : (
+                      filteredEmployeesForLocation.map((emp) => {
+                        const checked = selectedEmployees.includes(emp.name);
+                        return (
+                          <label
+                            key={emp.name}
+                            className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer text-xs"
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleEmployee(emp.name)}
+                                className="h-3.5 w-3.5 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+                              />
+                              <span className="truncate font-semibold text-slate-800">{emp.name}</span>
+                            </span>
+                            {emp.label && (
+                              <span className="shrink-0 text-[10px] font-bold text-slate-400">{emp.label}</span>
+                            )}
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">Holiday Kis Chij Ka Hai (Occasion) *</label>
                 <input
                   type="text"
@@ -367,6 +470,7 @@ const OfficialLeave = () => {
                   <th className="px-4 py-3">Date</th>
                   <th className="px-4 py-3">Holiday / Occasion</th>
                   <th className="px-4 py-3">Location</th>
+                  <th className="px-4 py-3">Employees</th>
                   <th className="px-4 py-3">Description</th>
                   <th className="px-4 py-3">Added By</th>
                   <th className="px-4 py-3 text-right">Action</th>
@@ -375,13 +479,13 @@ const OfficialLeave = () => {
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-400 font-semibold">
+                    <td colSpan={7} className="px-4 py-8 text-center text-slate-400 font-semibold">
                       Loading official leaves...
                     </td>
                   </tr>
                 ) : monthHolidays.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-400 font-semibold">
+                    <td colSpan={7} className="px-4 py-8 text-center text-slate-400 font-semibold">
                       No official holidays marked for {MONTHS[currentMonth]} {currentYear}.
                     </td>
                   </tr>
@@ -395,6 +499,18 @@ const OfficialLeave = () => {
                           <MapPin size={11} />
                           {item.location}
                         </span>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 font-semibold">
+                        {Array.isArray(item.employee_names) ? (
+                          <span
+                            className="inline-flex items-center rounded-full bg-violet-50 px-2.5 py-0.5 text-[11px] font-bold text-violet-800"
+                            title={item.employee_names.join(', ')}
+                          >
+                            {item.employee_names.length} selected
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-slate-500">All</span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-slate-600">{item.description || '-'}</td>
                       <td className="px-4 py-3 text-slate-500">{item.created_by || 'Admin'}</td>
