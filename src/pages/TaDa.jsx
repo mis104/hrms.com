@@ -666,9 +666,9 @@ const TaDa = () => {
               vehicleType,
               totalRunningKm,
               kmRate: getVehicleKmRate(vehicleType),
-              inVehicleAmount: Number(row.in_vehicle_amount) || calculatedAmount,
+              inVehicleAmount: calculatedAmount,
               outVehicleAmount: Number(row.vehicle_amount) || '',
-              totalAmount: Number(row.in_vehicle_amount) || calculatedAmount,
+              totalAmount: calculatedAmount,
               remarks: row.remarks || row.in_remarks || '',
               proofLinks: buildUrlLinks([
                 { label: 'IN Proof', url: row.in_vehicle_mtr_pic },
@@ -702,7 +702,7 @@ const TaDa = () => {
             const rawKm = fmsSheetRow.totalRunningKm || parseNumber(row[7]);
             const totalRunningKm = Math.round(rawKm);
             const vehicleType = row[5] || row[16] || fmsSheetRow.vehicleType || '';
-            const calculatedAmount = Math.round(rawKm * getVehicleKmRate(vehicleType));
+            const calculatedAmount = Math.round(totalRunningKm * getVehicleKmRate(vehicleType));
             
             const inProofUrl = row[8] || fmsSheetRow.inProofUrl;
             const outProofUrl = (row[18] || row[15]) || fmsSheetRow.outProofUrl;
