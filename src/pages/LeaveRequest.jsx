@@ -69,6 +69,7 @@ const LeaveRequest = () => {
     toDate: '',
     halfDay: '',
     reason: '',
+    customReason: '',
     remark: '',
     imageUrl: ''
   });
@@ -83,6 +84,13 @@ const LeaveRequest = () => {
     'Accounts',
     'Plants',
     'Directors',
+    'Other'
+  ];
+
+  const reasonOptions = [
+    'Medical',
+    'Personal',
+    'Intimated Personal Leave',
     'Other'
   ];
   // Fetch employee data including designation from Supabase joining_fms table
@@ -521,8 +529,9 @@ const LeaveRequest = () => {
     e.preventDefault();
 
     const finalDepartment = formData.department === 'Other' ? formData.customDepartment.trim() : formData.department;
+    const finalReason = formData.reason === 'Other' ? formData.customReason.trim() : formData.reason;
 
-    if (!formData.employeeName || !finalDepartment || !formData.jobLocation || !formData.fromDate || !formData.toDate || !formData.reason) {
+    if (!formData.employeeName || !finalDepartment || !formData.jobLocation || !formData.fromDate || !formData.toDate || !finalReason) {
       toast.error('Please fill all required fields');
       return;
     }
@@ -539,7 +548,7 @@ const LeaveRequest = () => {
         job_location: formData.jobLocation || '',
         leave_from_date: formatDOB(formData.fromDate),
         leave_to_date: formatDOB(formData.toDate),
-        leave_reason: formData.reason,
+        leave_reason: finalReason,
         remark: halfDayRemark,
         image_url: formData.imageUrl || null,
       });
@@ -585,11 +594,11 @@ const LeaveRequest = () => {
           designation: formData.designation || finalDepartment || 'Staff',
           jobLocation: formData.jobLocation || 'Plant Location',
           department: finalDepartment || formData.designation,
-          leaveType: formData.reason || 'Leave Application',
+          leaveType: finalReason || 'Leave Application',
           fromDate: formatDOB(formData.fromDate),
           toDate: formatDOB(formData.toDate),
           days: `${rawDays} ${rawDays === 1 ? 'day' : 'days'}`,
-          reason: formData.reason || 'Personal work',
+          reason: finalReason || 'Personal work',
           remark: halfDayRemark || 'Submitted for approval',
           lrNo: created.leave_request_no,
           approvalLink: shareUrl,
@@ -600,7 +609,7 @@ const LeaveRequest = () => {
           `*Employee:* ${formData.employeeName}\n` +
           `*Department:* ${finalDepartment || formData.designation}\n` +
           `*Dates:* ${formatDOB(formData.fromDate)} to ${formatDOB(formData.toDate)} (${rawDays} Days)\n` +
-          `*Reason:* ${formData.reason}\n\n` +
+          `*Reason:* ${finalReason}\n\n` +
           `👉 *1-Click Manager Approval Link:*\n${shareUrl}`;
 
         const openWA = window.confirm(`Leave request submitted successfully (${created.leave_request_no})!\n\nDo you want to send the 1-click Approval Link to Manager on WhatsApp?`);
@@ -619,6 +628,7 @@ const LeaveRequest = () => {
           toDate: '',
           halfDay: '',
           reason: '',
+          customReason: '',
           remark: '',
           imageUrl: ''
         });
@@ -1442,15 +1452,29 @@ const LeaveRequest = () => {
               <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">Reason for Taking Leave *</label>
-                  <input
-                    type="text"
+                  <select
                     name="reason"
                     value={formData.reason}
                     onChange={handleInputChange}
-                    className="w-full h-9 border border-slate-200 rounded-lg px-2.5 text-xs font-medium bg-white text-slate-800 focus:outline-none focus:border-slate-900"
-                    placeholder="Enter reason for leave..."
+                    className="w-full h-9 border border-slate-200 rounded-lg px-2 text-xs font-semibold bg-white text-slate-800 focus:outline-none focus:border-slate-900"
                     required
-                  />
+                  >
+                    <option value="">Select reason</option>
+                    {reasonOptions.map((reasonOption) => (
+                      <option key={reasonOption} value={reasonOption}>{reasonOption}</option>
+                    ))}
+                  </select>
+                  {formData.reason === 'Other' && (
+                    <input
+                      type="text"
+                      name="customReason"
+                      value={formData.customReason}
+                      onChange={handleInputChange}
+                      className="mt-1.5 w-full h-9 border border-slate-200 rounded-lg px-2.5 text-xs font-medium bg-white text-slate-800 focus:outline-none focus:border-slate-900"
+                      placeholder="Enter reason for leave..."
+                      required
+                    />
+                  )}
                 </div>
 
                 <div>
