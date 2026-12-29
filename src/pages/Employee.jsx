@@ -873,50 +873,54 @@ const Employee = () => {
     try {
       const wb = XLSX.utils.book_new();
 
-      const formattedJoining = filteredJoiningData.map(item => {
-        const rowData = {};
-        if (sheetHeaders && sheetHeaders.length > 0) {
-          sheetHeaders.forEach((header, index) => {
-            if (header && typeof header === 'string' && header.trim() !== "") {
-              rowData[header.trim()] = (item.originalRow && item.originalRow[index] !== undefined && item.originalRow[index] !== null) 
-                                       ? item.originalRow[index].toString() 
-                                       : "";
-            } else if (header !== null && header !== undefined && header.toString().trim() !== "") {
-              rowData[header.toString().trim()] = (item.originalRow && item.originalRow[index] !== undefined && item.originalRow[index] !== null) 
-                                       ? item.originalRow[index].toString() 
-                                       : "";
-            }
-          });
-        }
-        
-        // If rowData is empty (e.g. headers were empty strings), use fallback
-        if (Object.keys(rowData).length === 0) {
-          rowData["Employee ID"] = item.employeeId;
-          rowData["Name"] = item.candidateName;
-          rowData["Father's Name"] = item.fatherName;
-          rowData["Designation"] = item.designation;
-          rowData["Department"] = item.department;
-          rowData["Joining Date"] = item.dateOfJoining;
-          rowData["Joining Place"] = item.joiningPlace;
-          rowData["Mobile Number"] = item.mobileNo;
-          rowData["Email"] = item.emailId;
-          rowData["Status"] = item.status;
-        }
-        return rowData;
-      });
+      const formattedJoining = filteredJoiningData.map((item, idx) => ({
+        "S.No": idx + 1,
+        "Employee ID": item.employeeId || "",
+        "Indent No": item.indentNo || "",
+        "Employee Name": item.candidateName || "",
+        "Father's Name": item.fatherName || "",
+        "Gender": item.gender || "",
+        "Date of Birth": item.dobAsPerAadhar || "",
+        "Designation": item.designation || "",
+        "Department": item.department || "",
+        "Date of Joining": item.dateOfJoining || "",
+        "Joining Location": item.joiningPlace || "",
+        "Monthly Salary / CTC": item.salary || "",
+        "Mobile Number": item.mobileNo || "",
+        "Family Mobile Number": item.familyMobileNo || "",
+        "Relationship with Family": item.relationshipWithFamily || "",
+        "Personal Email": item.personalEmail || item.emailId || "",
+        "Current Address": item.currentAddress || "",
+        "Address as per Aadhar": item.addressAsPerAadhar || "",
+        "Accommodation Details": item.accommodationDetails || "",
+        "Highest Qualification": item.highestQualification || "",
+        "Aadhar Card No": item.aadharCardNo || "",
+        "PAN Card": item.panCard || "",
+        "Bank Account No": item.currentBankAcNo || "",
+        "IFSC Code": item.ifscCode || "",
+        "Branch Name": item.branchName || "",
+        "PF ID No": item.pastPfId || "",
+        "ESIC No": item.esicNo || "",
+        "Laptop / Workstation": item.laptopBrandModel || "",
+        "Mobile / SIM": item.mobileBrandSim || "",
+        "Official Email": item.gmailId || "",
+        "Assets": item.assets || "",
+        "Status": item.status || "",
+      }));
 
-      const formattedLeaving = filteredLeavingData.map(item => ({
-        "Employee ID": item.employeeId,
-        "Name": item.name,
-        "Father's Name": item.fatherName,
-        "Designation": item.designation,
-        "Department": item.department,
-        "Joining Date": item.dateOfJoining,
-        "Joining Place": item.joiningPlace,
-        "Leaving Date": item.dateOfLeaving,
-        "Reason for Leaving": item.reasonOfLeaving,
-        "Salary": item.salary,
-        "Mobile Number": item.mobileNo
+      const formattedLeaving = filteredLeavingData.map((item, idx) => ({
+        "S.No": idx + 1,
+        "Employee ID": item.employeeId || "",
+        "Name": item.name || "",
+        "Father's Name": item.fatherName || "",
+        "Designation": item.designation || "",
+        "Department": item.department || "",
+        "Joining Date": item.dateOfJoining || "",
+        "Joining Place": item.joiningPlace || "",
+        "Leaving Date": item.dateOfLeaving || "",
+        "Reason for Leaving": item.reasonOfLeaving || "",
+        "Salary": item.salary || "",
+        "Mobile Number": item.mobileNo || "",
       }));
 
       const wsJoining = formattedJoining.length > 0 
